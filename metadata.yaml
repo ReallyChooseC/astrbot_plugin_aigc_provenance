@@ -1,0 +1,7 @@
+name: astrbot_plugin_aigc_provenance
+display_name: AI 图片检测
+desc: 检查图片/视频的本地 C2PA 来源凭证、OpenAI 官方水印与 synthid.com SynthID 水印，未命中时可由多模态模型看图辅助判断。
+version: v1.0.0
+author: ChooseC
+repo: ""
+astrbot_version: ">=4.28.2,<5"

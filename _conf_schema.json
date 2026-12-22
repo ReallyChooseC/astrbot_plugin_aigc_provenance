@@ -1,0 +1,186 @@
+{
+  "vision": {
+    "type": "object",
+    "description": "多模态模型看图判断",
+    "hint": "本地凭证与水印均未命中时，调用多模态模型对图片画面做辅助判断（仅支持图片，视频自动跳过）。",
+    "collapsed": false,
+    "items": {
+      "llm_enabled": {
+        "description": "启用模型看图判断",
+        "type": "bool",
+        "default": true,
+        "hint": "未确认 AI 来源时让多模态模型根据画面判断。图片会发给所选模型服务并可能产生费用，结论仅供参考。",
+        "obvious_hint": true
+      },
+      "llm_provider_id": {
+        "description": "看图模型",
+        "type": "string",
+        "default": "",
+        "hint": "选择支持图片输入的模型提供商。留空则跟随当前会话（优先当前聊天模型，不支持图片时回退视觉候补或图片转述模型）。",
+        "_special": "select_provider"
+      },
+      "llm_timeout": {
+        "description": "首个响应等待时间（秒）",
+        "type": "int",
+        "min": 5,
+        "max": 300,
+        "default": 90,
+        "hint": "5–300 秒，默认 90 秒。收到首个流式事件（含思考内容）后取消插件计时，继续等待完整结果。"
+      }
+    }
+  },
+  "openai": {
+    "type": "object",
+    "description": "OpenAI 官方来源检测",
+    "hint": "调用 OpenAI 官方 /v1/content_provenance_checks 接口，检测 OpenAI 签发的 C2PA 凭证与 SynthID 水印。",
+    "collapsed": true,
+    "items": {
+      "openai_enabled": {
+        "description": "启用 OpenAI 来源检测",
+        "type": "bool",
+        "default": false,
+        "hint": "开启后在本地 C2PA 未确认时，将原图或视频发给 OpenAI 官方接口检测。需要账号有该接口权限。",
+        "obvious_hint": true
+      },
+      "openai_key": {
+        "description": "OpenAI API Key",
+        "type": "string",
+        "secret": true,
+        "full_width": true,
+        "default": "",
+        "hint": "支持直接填写密钥（已启用遮罩），或填 env:OPENAI_PROVENANCE_KEY 从环境变量读取。"
+      },
+      "request_timeout": {
+        "description": "OpenAI 请求超时（秒）",
+        "type": "int",
+        "min": 5,
+        "max": 120,
+        "default": 35,
+        "hint": "5–120 秒，默认 35 秒（视频上传时自动保底 120 秒）。"
+      }
+    }
+  },
+  "synthid": {
+    "type": "object",
+    "description": "SynthID 水印检测（synthid.com）",
+    "hint": "通过 synthid.com 网页协议检测 Google、OpenAI、NVIDIA、Kakao 等来源的 SynthID 水印（支持图片与视频）。只需填写 refresh_token；网页校验令牌由插件调用轻量 Chromium 自动生成，无需 Node.js，也无需新增 pip 包。",
+    "collapsed": true,
+    "items": {
+      "synthid_enabled": {
+        "description": "启用 SynthID 水印检测",
+        "type": "bool",
+        "default": false,
+        "hint": "开启后检测时会将原图或视频上传到 Google 的 synthid.com 临时存储。只需填写下方 refresh_token，插件会自动生成一次性网页校验令牌与上传路径。",
+        "obvious_hint": true
+      },
+      "synthid_refresh_token": {
+        "description": "登录凭据（refresh_token）",
+        "type": "string",
+        "secret": true,
+        "full_width": true,
+        "default": "",
+        "hint": "Firebase 的 refreshToken（非 Google 密码或短期 id_token，已启用遮罩）。登录 synthid.com 后在 F12 → Application → IndexedDB → firebaseLocalStorageDb → firebaseLocalStorage 的 firebase:authUser 记录中复制 value.stsTokenManager.refreshToken；也支持填 env:SYNTHID_REFRESH_TOKEN。只需这一项：id_token 自动续期，网页校验令牌与上传路径每次自动生成。"
+      },
+      "synthid_timeout": {
+        "description": "SynthID 检测超时（秒）",
+        "type": "int",
+        "min": 5,
+        "max": 120,
+        "default": 60,
+        "hint": "5–120 秒，默认 60 秒（视频自动保底 120 秒）。自动校验的令牌生成时间另计，不占用此值；实测单次检测约 24–50 秒，建议不低于 60 秒。"
+      }
+    }
+  },
+  "c2pa": {
+    "type": "object",
+    "description": "本地 C2PA 来源凭证",
+    "hint": "默认始终开启且离线运行：优先在隔离进程中验证原图/视频携带的 C2PA 签名与信任链，命中即直接返回、零上传。",
+    "collapsed": true,
+    "items": {
+      "auto_update_trust": {
+        "description": "启动时自动更新信任列表",
+        "type": "bool",
+        "default": true,
+        "hint": "启动时检查，缓存超过 7 天才下载官方 c2pa-org 证书列表（若配置了下方代理会自动走代理）；不上传用户文件。"
+      },
+      "trust_bundle_path": {
+        "description": "自定义信任列表路径",
+        "type": "string",
+        "full_width": true,
+        "default": "",
+        "hint": "可选，填写本地 PEM 或信任 JSON 文件路径。留空使用自动缓存的官方列表；手动指定的文件不会被自动覆盖。"
+      },
+      "local_timeout": {
+        "description": "本地检查超时（秒）",
+        "type": "int",
+        "min": 2,
+        "max": 60,
+        "default": 15,
+        "hint": "2–60 秒，默认 15 秒；超时后自动终止 C2PA 子进程。"
+      }
+    }
+  },
+  "network": {
+    "type": "object",
+    "description": "网络与代理",
+    "hint": "配置海外检测接口代理。",
+    "collapsed": true,
+    "items": {
+      "proxy": {
+        "description": "检测接口代理",
+        "type": "string",
+        "full_width": true,
+        "default": "",
+        "hint": "可选，例如 http://127.0.0.1:7890（Docker 容器访问宿主机代理常填 http://host.docker.internal:7890）。用于 OpenAI、SynthID 与 C2PA 官方证书列表下载；用户媒体下载仍保持防 SSRF 直连。"
+      }
+    }
+  },
+  "limits": {
+    "type": "object",
+    "description": "冷却、缓存与文件限制",
+    "hint": "控制群聊防刷屏冷却、结果缓存时长以及图片/视频的体积与像素上限。",
+    "collapsed": true,
+    "items": {
+      "cooldown_seconds": {
+        "description": "会话冷却时间（秒）",
+        "type": "int",
+        "min": 0,
+        "max": 300,
+        "default": 10,
+        "hint": "0–300 秒，默认 10 秒。同一个群或私聊两次检测之间至少间隔的秒数，填 0 关闭冷却。"
+      },
+      "cache_seconds": {
+        "description": "结果缓存时间（秒）",
+        "type": "int",
+        "min": 0,
+        "max": 86400,
+        "default": 300,
+        "hint": "同一用户在同一会话中重复检测同一文件时复用结果，填 0 关闭。最多缓存 128 条；检测失败或结果不完整时不缓存。"
+      },
+      "max_mb": {
+        "description": "图片大小上限（MiB）",
+        "type": "int",
+        "min": 1,
+        "max": 50,
+        "default": 20,
+        "hint": "1–50 MiB，默认 20 MiB。支持 PNG、JPEG、WebP、BMP、TIFF、AVIF、HEIC/HEIF 及静态 GIF。"
+      },
+      "max_video_mb": {
+        "description": "视频大小上限（MiB）",
+        "type": "int",
+        "min": 1,
+        "max": 100,
+        "default": 100,
+        "hint": "1–100 MiB，默认 100 MiB。支持 MP4、MOV、WebM，仅用于 C2PA、OpenAI 与 SynthID，不送看图模型。"
+      },
+      "max_pixels": {
+        "description": "图片像素数上限",
+        "type": "int",
+        "min": 100000,
+        "max": 120000000,
+        "default": 60000000,
+        "hint": "100000–120000000，默认 60000000（6000 万），用于限制解码时的内存占用。"
+      }
+    }
+  }
+}

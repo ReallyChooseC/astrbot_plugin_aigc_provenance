@@ -1,0 +1,2 @@
+# AstrBot already bundles httpx, aiohttp, Pillow and cryptography.
+c2pa-python==0.38.0
